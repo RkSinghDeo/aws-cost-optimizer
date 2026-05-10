@@ -157,4 +157,4 @@ Looking for help reducing your AWS bill? I offer:
 1. **AWS FinOps Audit** (3-week fixed-price): Cost audit report, Power Tuning runs, Glue right-sizing, S3 storage-class analysis, Savings Plan modeling — $2,500–$5,000 entry, $8K–$15K mid-market.
 2. **Pay-As-You-Save pricing available** — you pay a percentage of validated annual savings.
 
-[**Contact on Upwork →**](https://www.upwork.com/freelancers/ramneeksingh)
+[**Get in touch →**](https://github.com/RkSinghDeo)
