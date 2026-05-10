@@ -113,6 +113,7 @@ class FinOpsStack(Stack):
                     "cloudwatch:GetMetricData",
                     "states:StartExecution",
                     "states:DescribeExecution",
+                    "bedrock:InvokeModel",
                 ],
                 resources=["*"],
             )
@@ -157,7 +158,25 @@ class FinOpsStack(Stack):
             },
         )
 
+        # ── Bedrock FinOps Analyst Lambda ─────────────────────────────────────
+        bedrock_insights_fn = lambda_.Function(
+            self,
+            "BedrockInsightsFn",
+            runtime=lambda_.Runtime.PYTHON_3_12,
+            handler="handler.handler",
+            code=lambda_.Code.from_asset("lambdas/bedrock_insights"),
+            role=lambda_role,
+            timeout=Duration.minutes(5),
+            memory_size=512,
+            environment={
+                "CUR_BUCKET": cur_bucket.bucket_name,
+            },
+            description="Calls Claude 3.5 Sonnet to generate executive FinOps summary",
+        )
+
         # ── Nightly EventBridge schedule ──────────────────────────────────────
+        # Cost Explorer + Glue + right-sizing run at 02:00 UTC.
+        # Bedrock insights run at 03:00 UTC — after data collection is complete.
         audit_rule = events.Rule(
             self,
             "NightlyAuditRule",
@@ -167,3 +186,11 @@ class FinOpsStack(Stack):
         audit_rule.add_target(targets.LambdaFunction(cost_explorer.export_fn))
         audit_rule.add_target(targets.LambdaFunction(glue_audit.audit_fn))
         audit_rule.add_target(targets.LambdaFunction(right_sizing_fn))
+
+        insights_rule = events.Rule(
+            self,
+            "NightlyInsightsRule",
+            schedule=events.Schedule.cron(hour="3", minute="0"),
+            description="Nightly Bedrock FinOps analysis — runs after data collection",
+        )
+        insights_rule.add_target(targets.LambdaFunction(bedrock_insights_fn))
