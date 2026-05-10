@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.env
+.env.*
+cdk.out/
+*.egg-info/
+dist/
+.DS_Store
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.log
+node_modules/
