@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-synth:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install "aws-cdk-lib>=2.170,<3" "constructs>=10,<11" boto3 pandas pytest moto
+
+      - name: Unit tests
+        run: pytest -q
+
+      # app.py calls app.synth() itself, so no node CLI is needed here.
+      # Nothing is deployed and no AWS credentials are used.
+      - name: CDK synth
+        env:
+          CDK_OUTDIR: cdk.out
+        run: |
+          python app.py
+          test -f cdk.out/AwsCostOptimizerStack.template.json
