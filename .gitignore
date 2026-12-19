@@ -14,4 +14,3 @@ dist/
 .pytest_cache/
 *.log
 node_modules/
-.github/
