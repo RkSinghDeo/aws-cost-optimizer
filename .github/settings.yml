@@ -1,0 +1,7 @@
+# Applied by the Settings GitHub App (github.com/apps/settings) on push to main.
+# This is where the repo's About box and topics live, so they are versioned
+# like everything else.
+repository:
+  description: "FinOps audit toolkit in CDK: nightly Cost Explorer export to Athena, Lambda and Glue right-sizing checks, and a Streamlit spend dashboard."
+  homepage: https://rksinghdeo.github.io
+  topics: aws-cdk, finops, aws-lambda, aws-glue, athena
