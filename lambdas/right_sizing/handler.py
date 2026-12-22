@@ -43,14 +43,18 @@ def _get_lambda_functions() -> list[dict[str, Any]]:
 
 
 def _get_max_memory_used(function_name: str, days: int = 14) -> float | None:
-    """Return max memory used (MB) over the last N days from CloudWatch Insights."""
+    """Return max memory used (MB) over the last N days, or None if there is no data.
+
+    The AWS/Lambda namespace has no memory metric. It only exists in the
+    LambdaInsights namespace, for functions with Lambda Insights turned on.
+    """
     end = datetime.now(timezone.utc)
     start = end - timedelta(days=days)
     try:
         response = cw_client.get_metric_statistics(
-            Namespace="AWS/Lambda",
-            MetricName="MaxMemoryUsed",
-            Dimensions=[{"Name": "FunctionName", "Value": function_name}],
+            Namespace="LambdaInsights",
+            MetricName="used_memory_max",
+            Dimensions=[{"Name": "function_name", "Value": function_name}],
             StartTime=start,
             EndTime=end,
             Period=86400,
@@ -60,19 +64,26 @@ def _get_max_memory_used(function_name: str, days: int = 14) -> float | None:
         if not datapoints:
             return None
         return max(d["Maximum"] for d in datapoints)
-    except Exception:
+    except Exception as e:
+        logger.warning("Could not read memory metric for %s: %s", function_name, e)
         return None
 
 
-def _analyze_lambda_functions(functions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _analyze_lambda_functions(
+    functions: list[dict[str, Any]],
+) -> tuple[list[dict[str, Any]], list[str]]:
+    """Return (recommendations, names of functions with no memory data)."""
     recommendations: list[dict[str, Any]] = []
+    no_memory_data: list[str] = []
     for fn in functions:
         name = fn["FunctionName"]
         allocated_mb = fn["MemorySize"]
         max_used = _get_max_memory_used(name)
 
         if max_used is None:
-            continue  # no recent invocations
+            # not invoked in the window, or Lambda Insights is off
+            no_memory_data.append(name)
+            continue
 
         utilization_pct = (max_used / allocated_mb) * 100
         if utilization_pct < 40:
@@ -97,7 +108,8 @@ def _analyze_lambda_functions(functions: list[dict[str, Any]]) -> list[dict[str,
                     }
                 )
 
-    return sorted(recommendations, key=lambda r: r["estimated_monthly_savings_usd"], reverse=True)
+    recommendations.sort(key=lambda r: r["estimated_monthly_savings_usd"], reverse=True)
+    return recommendations, no_memory_data
 
 
 def _estimate_lambda_savings(
@@ -162,7 +174,13 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
     logger.info("Generating right-sizing recommendations")
 
     functions = _get_lambda_functions()
-    lambda_recommendations = _analyze_lambda_functions(functions)
+    lambda_recommendations, no_memory_data = _analyze_lambda_functions(functions)
+    if no_memory_data:
+        logger.warning(
+            "%d of %d functions have no memory data. Is Lambda Insights on for them?",
+            len(no_memory_data),
+            len(functions),
+        )
     glue_recommendations = _analyze_glue_jobs()
 
     all_recommendations = lambda_recommendations + glue_recommendations
@@ -175,7 +193,9 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             "estimated_monthly_savings_usd": round(total_savings, 2),
             "lambda_recommendations": len(lambda_recommendations),
             "glue_recommendations": len(glue_recommendations),
+            "lambda_without_memory_data": len(no_memory_data),
         },
+        "lambda_without_memory_data": no_memory_data,
         "recommendations": all_recommendations,
     }
 
