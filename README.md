@@ -5,7 +5,7 @@
 [![AWS CDK v2](https://img.shields.io/badge/CDK-v2-orange.svg)](https://docs.aws.amazon.com/cdk/v2/guide/home.html)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **Result:** Applied this playbook at a Fortune 500 US wealth-management firm and reduced their annual Lambda bill by ~30% ($96K → $67K) in three weeks, with an additional 22% reduction in Glue compute costs.
+> **Cost work I've done:** At Ameriprise I built a Lambda auto-scaling framework that cut Informatica compute use by 30% and saves about $50,000 a year. This repo is my own build, separate from that work.
 
 A production-grade AWS FinOps audit toolkit deployed via CDK. Surfaces right-sizing recommendations for Lambda and Glue, exports Cost Explorer data to Athena, and visualizes spend in a Streamlit dashboard — all automated on a nightly schedule.
 
@@ -13,7 +13,7 @@ A production-grade AWS FinOps audit toolkit deployed via CDK. Surfaces right-siz
 
 ## The Problem
 
-AWS bills are opaque by default. Most teams discover waste only when the monthly invoice arrives. At a wealth-management firm I worked with, Lambda functions were running at 1024 MB but consuming < 200 MB peak — paying 5× for memory they never used. Glue jobs were configured with G.2X workers (8 vCPU, 32 GB) when the actual workloads fit comfortably on G.1X (4 vCPU, 16 GB).
+AWS bills are opaque by default. Most teams discover waste only when the monthly invoice arrives. A Lambda function set to 1024 MB that peaks under 200 MB pays about 5× for memory it never uses. A Glue job on G.2X workers (8 vCPU, 32 GB) costs twice as much per worker as one on G.1X (4 vCPU, 16 GB), even when the work would fit on the smaller one.
 
 The fix was systematic, not heroic: instrument → measure → right-size → automate.
 
@@ -49,20 +49,6 @@ graph LR
 | `LambdaPowerTuner` (Step Functions) | Invokes target functions at 7 memory configs → computes cost/speed trade-off curve |
 | Streamlit dashboard | Real-time cost dashboard backed by Athena — 30-day trends, top services, recommendations |
 | EventBridge schedule | Runs the full audit nightly at 02:00 UTC — zero operational overhead |
-
----
-
-## Real-World Results
-
-| Finding | Action | Annual Saving |
-|---------|--------|--------------|
-| 14 Lambda functions at 1024 MB, peak usage < 200 MB | Downsized to 256 MB | ~$18,000/yr |
-| 3 Glue jobs on G.2X, < 40% memory utilization | Switched to G.1X | ~$11,000/yr |
-| Lambda concurrency limits set at 100 (actual peak: 12) | Removed reserved concurrency | Reduced throttle risk |
-| S3 raw data bucket: Standard storage, no lifecycle | Added Intelligent-Tiering transition at 30d | ~$4,200/yr |
-| **Total** | | **~$33,200/yr saved** |
-
-> The Ameriprise engagement delivered ~30% Lambda cost reduction ($96K → $67K annually) by combining Lambda Power Tuning with auto-scaling concurrency re-configuration.
 
 ---
 
