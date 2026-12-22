@@ -120,7 +120,7 @@ class FinOpsStack(Stack):
         )
 
         # ── Lambda Power Tuner (Step Functions state machine) ─────────────────
-        power_tuner = LambdaPowerTuner(self, "LambdaPowerTuner", lambda_role=lambda_role)
+        power_tuner = LambdaPowerTuner(self, "LambdaPowerTuner")
 
         # ── Cost Explorer export Lambda ───────────────────────────────────────
         cost_explorer = CostExplorerExport(
