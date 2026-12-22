@@ -151,6 +151,8 @@ class FinOpsStack(Stack):
             timeout=Duration.minutes(10),
             memory_size=512,
             environment={
+                "REPORT_BUCKET": cur_bucket.bucket_name,
+                "REPORT_PREFIX": "right-sizing/",
                 "CUR_BUCKET": cur_bucket.bucket_name,
                 "ATHENA_RESULTS_BUCKET": athena_results_bucket.bucket_name,
                 "ATHENA_WORKGROUP": workgroup.name,
@@ -170,8 +172,9 @@ class FinOpsStack(Stack):
             memory_size=512,
             environment={
                 "CUR_BUCKET": cur_bucket.bucket_name,
+                "RIGHT_SIZING_PREFIX": "right-sizing/",
             },
-            description="Calls Claude 3.5 Sonnet to generate executive FinOps summary",
+            description="Asks Claude on Bedrock for a short summary of the nightly cost data",
         )
 
         # ── Nightly EventBridge schedule ──────────────────────────────────────
