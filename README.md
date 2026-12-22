@@ -97,7 +97,14 @@ streamlit run dashboard/app.py
 ```
 
 ### Tune a specific Lambda function
+
+The tuner can only touch functions tagged `power-tuning=allowed`. It changes their memory while it runs and puts the old value back at the end, so use a copy or a quiet function.
+
 ```bash
+aws lambda tag-resource \
+  --resource arn:aws:lambda:us-east-1:ACCOUNT:function:my-function \
+  --tags power-tuning=allowed
+
 # Trigger the Step Functions state machine directly
 aws stepfunctions start-execution \
   --state-machine-arn arn:aws:states:us-east-1:ACCOUNT:stateMachine:PowerTunerStateMachine \

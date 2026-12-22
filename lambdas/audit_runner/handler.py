@@ -8,10 +8,10 @@ at each memory level.  The output is fed to the Step Functions analyzer task.
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import os
-import time
 from typing import Any
 
 import boto3
@@ -26,6 +26,22 @@ MEMORY_CONFIGS = [128, 256, 512, 1024, 1769, 2048, 3008]
 INVOCATIONS_PER_CONFIG = int(os.environ.get("INVOCATIONS_PER_CONFIG", "5"))
 
 
+def _set_memory(function_name: str, memory_mb: int) -> None:
+    """Change the memory and wait until the function really runs with it.
+
+    Until the update is done, invokes still run at the old size and a second
+    update is refused.
+    """
+    lambda_client.update_function_configuration(
+        FunctionName=function_name,
+        MemorySize=memory_mb,
+    )
+    lambda_client.get_waiter("function_updated").wait(
+        FunctionName=function_name,
+        WaiterConfig={"Delay": 2, "MaxAttempts": 60},
+    )
+
+
 def _invoke_at_memory(
     function_name: str,
     memory_mb: int,
@@ -33,12 +49,7 @@ def _invoke_at_memory(
     invocations: int,
 ) -> dict[str, Any]:
     """Update memory, invoke N times, measure billed duration."""
-    lambda_client.update_function_configuration(
-        FunctionName=function_name,
-        MemorySize=memory_mb,
-    )
-    # Wait for update to propagate
-    time.sleep(2)
+    _set_memory(function_name, memory_mb)
 
     durations: list[float] = []
     for _ in range(invocations):
@@ -48,7 +59,9 @@ def _invoke_at_memory(
             Payload=json.dumps(payload).encode(),
             LogType="Tail",
         )
-        import base64
+        if resp.get("FunctionError"):
+            # A run that crashes early looks fast and cheap, so don't rank it
+            raise RuntimeError(f"{function_name} failed at {memory_mb} MB with this payload")
 
         log_tail = base64.b64decode(resp.get("LogResult", "")).decode("utf-8", errors="replace")
         for line in log_tail.splitlines():
@@ -117,10 +130,7 @@ def handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             logger.info("Memory %d MB → avg %.1f ms, cost $%.8f", mem, result["avg_duration_ms"], result["cost_per_invocation_usd"])
     finally:
         # Always restore original memory
-        lambda_client.update_function_configuration(
-            FunctionName=function_name,
-            MemorySize=original_memory,
-        )
+        _set_memory(function_name, original_memory)
         logger.info("Restored %s to original %d MB", function_name, original_memory)
 
     return results

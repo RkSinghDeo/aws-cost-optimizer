@@ -1,4 +1,6 @@
 from aws_cdk import (
+    ArnFormat,
+    Stack,
     aws_iam as iam,
     aws_stepfunctions as sfn,
     aws_stepfunctions_tasks as tasks,
@@ -7,17 +9,21 @@ from aws_cdk import (
 )
 from constructs import Construct
 
+# Only functions carrying this tag can be tuned. Tuning changes a function's
+# memory while it runs, so nobody should be able to do it to any function.
+TUNING_TAG = "power-tuning"
+TUNING_TAG_VALUE = "allowed"
+
 
 class LambdaPowerTuner(Construct):
     """
-    Wraps the open-source AWS Lambda Power Tuning state machine.
+    A small Step Functions version of Lambda Power Tuning.
 
-    The state machine runs a target Lambda at multiple memory configs
-    (128 MB → 3008 MB) and returns cost/speed trade-off data so you can
-    pick the optimal memory setting — typically 30–60% cheaper than the
-    AWS default of 128 MB.
+    Runs a target Lambda at several memory sizes (128 MB to 3008 MB) and
+    returns the cheapest and the fastest one. The target needs the tag
+    power-tuning=allowed.
 
-    Reference: https://github.com/alexcasalboni/aws-lambda-power-tuning
+    Based on the idea in https://github.com/alexcasalboni/aws-lambda-power-tuning
     """
 
     state_machine_arn: str
@@ -26,10 +32,42 @@ class LambdaPowerTuner(Construct):
         self,
         scope: Construct,
         construct_id: str,
-        *,
-        lambda_role: iam.Role,
     ) -> None:
         super().__init__(scope, construct_id)
+
+        # The tuner gets its own role, so the nightly audit Lambdas stay read-only
+        # towards the functions they look at.
+        functions_arn = Stack.of(self).format_arn(
+            service="lambda",
+            resource="function",
+            resource_name="*",
+            arn_format=ArnFormat.COLON_RESOURCE_NAME,
+        )
+        tuner_role = iam.Role(
+            self,
+            "PowerTunerRole",
+            assumed_by=iam.ServicePrincipal("lambda.amazonaws.com"),
+            managed_policies=[
+                iam.ManagedPolicy.from_aws_managed_policy_name(
+                    "service-role/AWSLambdaBasicExecutionRole"
+                )
+            ],
+        )
+        tuner_role.add_to_policy(
+            iam.PolicyStatement(
+                actions=["lambda:GetFunctionConfiguration"],
+                resources=[functions_arn],
+            )
+        )
+        tuner_role.add_to_policy(
+            iam.PolicyStatement(
+                actions=["lambda:UpdateFunctionConfiguration", "lambda:InvokeFunction"],
+                resources=[functions_arn],
+                conditions={
+                    "StringEquals": {f"aws:ResourceTag/{TUNING_TAG}": TUNING_TAG_VALUE}
+                },
+            )
+        )
 
         # Orchestrator Lambda — fans out invocations at each memory level
         orchestrator = lambda_.Function(
@@ -38,7 +76,7 @@ class LambdaPowerTuner(Construct):
             runtime=lambda_.Runtime.PYTHON_3_12,
             handler="handler.handler",
             code=lambda_.Code.from_asset("lambdas/audit_runner"),
-            role=lambda_role,
+            role=tuner_role,
             timeout=Duration.minutes(15),
             memory_size=256,
             description="Fans out Lambda invocations across memory configurations",
