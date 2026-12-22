@@ -5,3 +5,4 @@ repository:
   description: "FinOps audit toolkit in CDK: nightly Cost Explorer export to Athena, Lambda and Glue right-sizing checks, and a Streamlit spend dashboard."
   homepage: https://rksinghdeo.github.io
   topics: aws-cdk, finops, aws-lambda, aws-glue, athena
+  private: false
