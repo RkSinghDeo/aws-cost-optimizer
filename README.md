@@ -72,6 +72,7 @@ graph LR
 - Python 3.12+
 - Node.js 20+ (for CDK CLI)
 - AWS CLI configured with appropriate permissions
+- [Lambda Insights](https://docs.aws.amazon.com/lambda/latest/dg/monitoring-insights.html) turned on for the functions you want checked. Lambda does not publish memory use to CloudWatch without it. Functions with no data are listed under `lambda_without_memory_data` in the report.
 
 ```bash
 # Install dependencies
