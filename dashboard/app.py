@@ -5,11 +5,12 @@ Run locally:
     AWS_PROFILE=your-profile streamlit run dashboard/app.py
 
 Shows:
-  - 30-day cost trend by service
-  - Top 10 most expensive services
-  - Lambda right-sizing recommendations
-  - Glue DPU utilization heatmap
-  - Month-over-month cost delta
+  - total cost, last 7 days and number of services for the lookback window
+  - daily cost trend
+  - top 10 services by cost
+
+The `date` column is a string in the Athena table, so the date filters below
+need a cast before Athena will accept them. See the README.
 """
 
 from __future__ import annotations

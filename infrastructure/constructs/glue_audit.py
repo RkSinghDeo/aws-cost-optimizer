@@ -9,12 +9,12 @@ from constructs import Construct
 
 class GlueAudit(Construct):
     """
-    Audits AWS Glue job worker utilization.
+    Nightly Glue check.
 
-    Queries CloudWatch metrics for every Glue job in the account,
-    computes actual vs. allocated DPU hours, and writes a utilization
-    report to S3 with right-sizing recommendations (e.g., switch from
-    G.2X to G.1X workers where memory headroom > 50%).
+    For now this deploys the right-sizing handler (lambdas/right_sizing) a
+    second time with a different report prefix. Its Glue part only reads job
+    config from GetJobs and flags G.2X jobs with more than two workers; it
+    does not read run metrics or DPU hours yet.
     """
 
     audit_fn: lambda_.Function
